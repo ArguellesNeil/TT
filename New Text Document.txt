@@ -1,0 +1,233 @@
+# 🎯 PROJECT OVERVIEW
+You are assisting in developing **TechTrack**, a full-stack tech shop and inventory management system.
+
+**Frontend:** React (TypeScript)  
+**Backend:** PHP + MySQL (using WAMPServer)  
+**Goal:** Create a working e-commerce and admin dashboard system with multi-role login (Admin, Cashier, Customer).
+
+---
+
+# 💻 FRONTEND REQUIREMENTS (React + TypeScript)
+Use React (with Vite or Create React App) and TailwindCSS + shadcn/ui for styling.
+
+## Main Features
+- **Login System** with 3 roles: Admin, Cashier, Customer
+- **Admin Dashboard**: analytics, products, inventory, POS, orders, reports, settings
+- **Customer Interface**: EASYPC-inspired store (home, shop, cart, checkout, tracking)
+- **Cashier Interface**: POS-focused layout with limited access
+- **Role-based routing** using React Router
+
+## Folder Structure
+```
+/src
+ ├── components/
+ │   ├── login/
+ │   ├── admin/
+ │   ├── customer/
+ │   ├── cashier/
+ │   └── ui/
+ ├── pages/
+ │   ├── AdminDashboard.tsx
+ │   ├── POSPage.tsx
+ │   ├── ProductsPage.tsx
+ │   ├── ShopPage.tsx
+ │   ├── CheckoutPage.tsx
+ │   ├── LoginPage.tsx
+ │   └── TrackOrderPage.tsx
+ ├── lib/
+ │   └── api.ts (handles backend requests)
+ ├── App.tsx
+ └── main.tsx
+```
+
+## Functionality
+- LoginPage should POST credentials to `http://localhost/techtrack-backend/api/login.php`
+- After login, save user role & token (or session) in localStorage/context
+- Redirect to:
+  - `/admin/dashboard` for Admin
+  - `/cashier/pos` for Cashier
+  - `/shop` for Customer
+- Use `ProtectedRoute` component for role-based page access
+- Use reusable UI elements: cards, tables, modals, toasts (Sonner)
+
+---
+
+# ⚙️ BACKEND REQUIREMENTS (PHP + MySQL, WAMP)
+
+Create a folder:  
+`C:\wamp64\www\techtrack-backend`
+
+## Directory Structure
+```
+techtrack-backend/
+ ├── api/
+ │   ├── login.php
+ │   ├── products.php
+ │   ├── orders.php
+ │   ├── customers.php
+ │   ├── inventory.php
+ │   └── pos.php
+ ├── config/
+ │   └── db.php
+ └── index.php
+```
+
+### config/db.php
+```php
+<?php
+$host = 'localhost';
+$db_name = 'techtrack_db';
+$username = 'root';
+$password = '';
+try {
+  $pdo = new PDO("mysql:host=$host;dbname=$db_name;charset=utf8", $username, $password);
+  $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+} catch (PDOException $e) {
+  echo json_encode(["error" => $e->getMessage()]);
+  exit();
+}
+?>
+```
+
+---
+
+# 🔐 LOGIN SYSTEM
+
+### login.php
+```php
+<?php
+include_once '../config/db.php';
+header('Content-Type: application/json');
+
+$data = json_decode(file_get_contents("php://input"), true);
+$email = $data['email'];
+$password = $data['password'];
+
+$stmt = $pdo->prepare("SELECT * FROM users WHERE email = ?");
+$stmt->execute([$email]);
+$user = $stmt->fetch(PDO::FETCH_ASSOC);
+
+if ($user && $user['password'] === $password) {
+  echo json_encode([
+    "status" => "success",
+    "user" => [
+      "id" => $user['id'],
+      "role" => $user['role'],
+      "name" => $user['name'],
+      "email" => $user['email']
+    ]
+  ]);
+} else {
+  echo json_encode(["status" => "error", "message" => "Invalid credentials"]);
+}
+?>
+```
+
+> For now, keep passwords plain (demo mode). Later replace with `password_hash()` + JWT.
+
+---
+
+# 📦 SAMPLE DATABASE STRUCTURE
+
+## MySQL Tables
+### users
+| id | name | email | password | role |
+|----|------|--------|----------|------|
+| 1 | Admin User | admin@techtrack.com | admin123 | admin |
+| 2 | Cashier John | cashier@techtrack.com | cashier123 | cashier |
+| 3 | Customer John | customer@email.com | customer123 | customer |
+
+### products
+| id | name | sku | category | price | stock |
+|----|------|-----|-----------|--------|-------|
+| 1 | ASUS Laptop | SKU001 | Laptops | 45000 | 10 |
+| 2 | RTX 4060 GPU | SKU002 | Components | 25000 | 5 |
+
+### orders
+| id | customer_id | total | status | date |
+|----|--------------|-------|--------|------|
+| 1 | 3 | 72000 | Delivered | 2025-11-01 |
+
+---
+
+# 🧩 API ENDPOINTS
+
+| Endpoint | Method | Description |
+|-----------|--------|--------------|
+| `/api/login.php` | POST | Authenticate user |
+| `/api/products.php` | GET | Get all products |
+| `/api/products.php` | POST | Add new product |
+| `/api/orders.php` | GET | Fetch all orders |
+| `/api/orders.php` | POST | Create new order |
+| `/api/customers.php` | GET | Fetch all customers |
+| `/api/inventory.php` | PUT | Update stock quantity |
+| `/api/pos.php` | POST | Process POS sale |
+
+Each file connects to `db.php` and returns JSON data for the React frontend.
+
+---
+
+# 🧠 FRONTEND INTEGRATION EXAMPLE (React)
+### lib/api.ts
+```ts
+const BASE_URL = "http://localhost/techtrack-backend/api";
+
+export async function login(email: string, password: string) {
+  const res = await fetch(`${BASE_URL}/login.php`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, password }),
+  });
+  return res.json();
+}
+
+export async function getProducts() {
+  const res = await fetch(`${BASE_URL}/products.php`);
+  return res.json();
+}
+```
+
+### LoginPage.tsx
+```tsx
+const handleLogin = async () => {
+  const res = await login(email, password);
+  if (res.status === "success") {
+    localStorage.setItem("user", JSON.stringify(res.user));
+    navigate(res.user.role === "admin" ? "/admin/dashboard" :
+             res.user.role === "cashier" ? "/cashier/pos" : "/shop");
+  } else {
+    toast.error(res.message);
+  }
+};
+```
+
+---
+
+# 🧱 NEXT STEPS FOR COPILOT
+1. Generate the PHP API routes for CRUD (products, orders, etc.)
+2. Create corresponding TypeScript types (Product, Order, User)
+3. Implement reusable components in `/components/ui/`
+4. Build React routes with protected access based on roles
+5. Add Sonner toasts and Recharts charts in the dashboard
+6. Set up `.env` with API base URL
+7. (Optional) Add Supabase or Laravel backend later for production
+
+---
+
+# 🧩 STYLE & UI
+Follow the **Design System** defined in the documentation:
+- Rounded corners (12px, `rounded-xl`)
+- Shadows (`shadow-sm`, `shadow-md`)
+- Color palette: Tech Blue `#3B82F6`, Deep Blue `#1E40AF`, etc.
+- Use Shadcn/UI, Lucide icons, and Tailwind utilities
+
+---
+
+# 🚀 EXPECTED RESULT
+- Fully functional multi-role login React app
+- Connected PHP backend running under WAMP
+- Real data persistence in MySQL
+- REST API responding in JSON
+- Future migration path to Laravel or Supabase
+
+Generate the project step-by-step with explanations and code templates for each part.

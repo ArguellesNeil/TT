@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Profile Debug Test</title>
+    <style>
+        body {
+            font-family: Arial;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        
+        .test-box {
+            background: white;
+            padding: 20px;
+            margin: 10px 0;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+        
+        button {
+            background: #2563eb;
+            color: white;
+            padding: 10px 20px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        
+        button:hover {
+            background: #1d4ed8;
+        }
+        
+        .success {
+            color: #16a34a;
+            font-weight: bold;
+        }
+        
+        .error {
+            color: #dc2626;
+            font-weight: bold;
+        }
+        
+        pre {
+            background: #1e293b;
+            color: #e2e8f0;
+            padding: 15px;
+            border-radius: 5px;
+            overflow-x: auto;
+        }
+    </style>
+</head>
+
+<body>
+    <h1>🔍 Profile System Debug Tool</h1>
+
+    <div class="test-box">
+        <h2>1. Check LocalStorage User</h2>
+        <button onclick="checkUser()">Check User in LocalStorage</button>
+        <div id="user-result"></div>
+    </div>
+
+    <div class="test-box">
+        <h2>2. Test GET Profile</h2>
+        <input type="number" id="userId" placeholder="User ID" value="8" style="padding: 8px; width: 100px;">
+        <button onclick="testGetProfile()">Load Profile</button>
+        <div id="get-result"></div>
+    </div>
+
+    <div class="test-box">
+        <h2>3. Test SAVE Profile</h2>
+        <input type="text" id="fullName" placeholder="Full Name" value="Test User" style="padding: 8px; width: 200px;"><br><br>
+        <input type="text" id="phone" placeholder="Phone" value="09171234567" style="padding: 8px; width: 200px;"><br><br>
+        <textarea id="address" placeholder="Address" style="padding: 8px; width: 400px; height: 60px;">Test Address, Manila</textarea><br><br>
+        <button onclick="testSaveProfile()">Save Profile</button>
+        <div id="save-result"></div>
+    </div>
+
+    <div class="test-box">
+        <h2>4. Test Reload</h2>
+        <button onclick="testReload()">Reload Profile</button>
+        <div id="reload-result"></div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:3000';
+
+        function checkUser() {
+            const result = document.getElementById('user-result');
+            const userStr = localStorage.getItem('user');
+
+            if (!userStr) {
+                result.innerHTML = '<p class="error">❌ No user in localStorage! Please login first.</p>';
+                return;
+            }
+
+            try {
+                const user = JSON.parse(userStr);
+                result.innerHTML = `
+                    <p class="success">✅ User found!</p>
+                    <pre>${JSON.stringify(user, null, 2)}</pre>
+                    <p>User ID: <strong>${user.id}</strong></p>
+                `;
+                document.getElementById('userId').value = user.id;
+            } catch (e) {
+                result.innerHTML = `<p class="error">❌ Error parsing user: ${e.message}</p>`;
+            }
+        }
+
+        async function testGetProfile() {
+            const userId = document.getElementById('userId').value;
+            const result = document.getElementById('get-result');
+            result.innerHTML = '<p>Loading...</p>';
+
+            try {
+                const response = await fetch(`${API_BASE}/api/profile/${userId}`);
+                const data = await response.json();
+
+                result.innerHTML = `
+                    <p class="success">✅ Profile loaded!</p>
+                    <pre>${JSON.stringify(data, null, 2)}</pre>
+                `;
+            } catch (error) {
+                result.innerHTML = `<p class="error">❌ Error: ${error.message}</p>`;
+            }
+        }
+
+        async function testSaveProfile() {
+            const userId = document.getElementById('userId').value;
+            const fullName = document.getElementById('fullName').value;
+            const phone = document.getElementById('phone').value;
+            const address = document.getElementById('address').value;
+            const result = document.getElementById('save-result');
+
+            result.innerHTML = '<p>Saving...</p>';
+
+            const payload = {
+                full_name: fullName,
+                phone: phone,
+                address: address,
+                latitude: null,
+                longitude: null
+            };
+
+            console.log('Saving:', payload);
+
+            try {
+                const response = await fetch(`${API_BASE}/api/profile/${userId}`, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(payload)
+                });
+
+                const data = await response.json();
+
+                result.innerHTML = `
+                    <p class="success">✅ Profile saved!</p>
+                    <pre>${JSON.stringify(data, null, 2)}</pre>
+                    <p><strong>Now refresh the page and click "Test Reload" to verify persistence!</strong></p>
+                `;
+            } catch (error) {
+                result.innerHTML = `<p class="error">❌ Error: ${error.message}</p>`;
+            }
+        }
+
+        async function testReload() {
+            const userId = document.getElementById('userId').value;
+            const result = document.getElementById('reload-result');
+            result.innerHTML = '<p>Reloading...</p>';
+
+            try {
+                const response = await fetch(`${API_BASE}/api/profile/${userId}`);
+                const data = await response.json();
+
+                result.innerHTML = `
+                    <p class="success">✅ Profile reloaded after page refresh!</p>
+                    <pre>${JSON.stringify(data.profile, null, 2)}</pre>
+                    ${data.profile.phone ? '<p class="success">✅ Data persisted correctly!</p>' : '<p class="error">❌ Data was lost!</p>'}
+                `;
+            } catch (error) {
+                result.innerHTML = `<p class="error">❌ Error: ${error.message}</p>`;
+            }
+        }
+
+        // Auto-check user on load
+        window.onload = () => {
+            checkUser();
+        };
+    </script>
+</body>
+
+</html>
