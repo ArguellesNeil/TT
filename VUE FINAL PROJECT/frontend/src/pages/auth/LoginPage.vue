@@ -225,6 +225,15 @@ const resendCode = async () => {
   await sendVerificationCode();
 };
 
+// Close verification modal
+const closeVerificationModal = () => {
+  showVerificationModal.value = false;
+  if (timerInterval.value !== null) {
+    clearInterval(timerInterval.value);
+    timerInterval.value = null;
+  }
+};
+
 const handleRegister = async () => {
   errorMessage.value = '';
   successMessage.value = '';
@@ -687,7 +696,7 @@ const handleRegister = async () => {
       <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-8 relative animate-fade-in">
         <!-- Close button -->
         <button 
-          @click="showVerificationModal = false; if (timerInterval) clearInterval(timerInterval);"
+          @click="closeVerificationModal"
           class="absolute top-4 right-4 text-gray-400 hover:text-gray-600 transition-colors"
         >
           <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">

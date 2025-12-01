@@ -16,7 +16,13 @@ const formData = ref({
   name: '',
   email: '',
   role: 'Customer',
-  status: 'active'
+  status: 'active',
+  phone: '',
+  street: '',
+  barangay: '',
+  city: '',
+  province: '',
+  postal_code: ''
 });
 
 onMounted(async () => {
@@ -37,7 +43,13 @@ async function loadCustomer(id: string) {
       name: customer.name || '',
       email: customer.email || '',
       role: (customer as any).role || 'Customer',
-      status: (customer as any).status || 'active'
+      status: (customer as any).status || 'active',
+      phone: (customer as any).phone || '',
+      street: (customer as any).street || '',
+      barangay: (customer as any).barangay || '',
+      city: (customer as any).city || '',
+      province: (customer as any).province || '',
+      postal_code: (customer as any).postal_code || ''
     };
   } catch (e: any) {
     error.value = e?.response?.data?.error || e?.message || 'Failed to load customer';
@@ -128,6 +140,19 @@ function goBack() {
             />
           </div>
 
+          <!-- Phone -->
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-2">
+              Contact Number
+            </label>
+            <input
+              v-model="formData.phone"
+              type="tel"
+              class="w-full px-4 py-2 border rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
+              placeholder="09XX XXX XXXX"
+            />
+          </div>
+
           <!-- Status -->
           <div>
             <label class="block text-sm font-medium text-gray-700 mb-2">
@@ -144,6 +169,77 @@ function goBack() {
 
           <!-- Role (hidden, always Customer) -->
           <input type="hidden" v-model="formData.role" />
+        </div>
+
+        <!-- Address Section -->
+        <div class="mt-6 pt-6 border-t">
+          <h3 class="text-lg font-semibold mb-4">Address Information</h3>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <!-- Street -->
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-2">
+                Street Address
+              </label>
+              <input
+                v-model="formData.street"
+                type="text"
+                class="w-full px-4 py-2 border rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
+                placeholder="Enter street address"
+              />
+            </div>
+
+            <!-- Barangay -->
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-2">
+                Barangay
+              </label>
+              <input
+                v-model="formData.barangay"
+                type="text"
+                class="w-full px-4 py-2 border rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
+                placeholder="Enter barangay"
+              />
+            </div>
+
+            <!-- City -->
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-2">
+                City
+              </label>
+              <input
+                v-model="formData.city"
+                type="text"
+                class="w-full px-4 py-2 border rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
+                placeholder="Enter city"
+              />
+            </div>
+
+            <!-- Province -->
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-2">
+                Province
+              </label>
+              <input
+                v-model="formData.province"
+                type="text"
+                class="w-full px-4 py-2 border rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
+                placeholder="Enter province"
+              />
+            </div>
+
+            <!-- Postal Code -->
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-2">
+                Postal Code
+              </label>
+              <input
+                v-model="formData.postal_code"
+                type="text"
+                class="w-full px-4 py-2 border rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
+                placeholder="Enter postal code"
+              />
+            </div>
+          </div>
         </div>
 
         <!-- Error Message -->

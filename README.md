@@ -56,7 +56,3 @@ npm start
 ## Notes
 - If port 3000 or 5173 is in use, stop the other process or change the ports.
 - If you change DB credentials, restart the backend."# TT" 
-"# TT" 
-"# TT" 
-"# TT" 
-"# TT" 

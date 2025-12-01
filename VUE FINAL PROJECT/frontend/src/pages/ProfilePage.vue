@@ -131,7 +131,7 @@
             </button>
             
             <p v-if="profile.latitude && profile.longitude" class="text-xs text-green-600 mt-2">
-              📍 Location saved: {{ profile.latitude.toFixed(6) }}, {{ profile.longitude.toFixed(6) }}
+              📍 Location saved: {{ Number(profile.latitude).toFixed(6) }}, {{ Number(profile.longitude).toFixed(6) }}
             </p>
           </div>
 
@@ -170,7 +170,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue';
+import { ref, onMounted, watch } from 'vue';
 import { User, Mail, Phone, MapPin } from 'lucide-vue-next';
 import apiClient from '../config/api';
 import { useAuthStore } from '../stores/auth';
@@ -195,13 +195,32 @@ const profile = ref({
 
 const saving = ref(false);
 const loadingLocation = ref(false);
+const initialLoadComplete = ref(false);
+
+// Watch auth.user for changes - this handles both initial load and refresh
+watch(() => auth.user, async (newUser) => {
+  if (newUser && newUser.id && !initialLoadComplete.value) {
+    console.log('🔄 Auth user available, loading profile for user ID:', newUser.id);
+    await loadProfile();
+    initialLoadComplete.value = true;
+  }
+}, { immediate: true });
 
 onMounted(async () => {
-  // Ensure user is loaded from session
-  if (!auth.user) {
-    await auth.fetchMe();
+  console.log('=== PROFILE PAGE MOUNTED ===');
+  
+  // ALWAYS force fetch latest session from server on page mount/refresh
+  // This ensures we have the current user data, not stale cache
+  console.log('🔄 Force fetching current user from server...');
+  await auth.fetchMe(true);  // Pass true to force refresh
+  
+  if (!auth.user || !auth.user.id) {
+    console.error('❌ No authenticated user');
+    (window as any).showToast?.('Please login first', 'error');
+    router.push('/login');
   }
-  await loadProfile();
+  
+  console.log('✅ User authenticated:', auth.user?.id);
 });
 
 async function loadProfile() {
@@ -214,56 +233,70 @@ async function loadProfile() {
       return;
     }
 
-    console.log('Loading profile for user:', auth.user.id);
+    console.log('📥 Loading profile for user:', auth.user.id);
 
     const response = await apiClient.get(`/api/profile/${auth.user.id}`);
     
-    console.log('Profile loaded:', response.data);
+    console.log('📦 Profile response received:', response.data);
 
-    profile.value = {
-      full_name: response.data.profile.full_name || response.data.name,
-      email: response.data.email,
-      phone: response.data.profile.phone || '',
-      address: response.data.profile.address || '',
-      street: response.data.profile.street || '',
-      barangay: response.data.profile.barangay || '',
-      city: response.data.profile.city || '',
-      province: response.data.profile.province || '',
-      postal_code: response.data.profile.postal_code || '',
-      latitude: response.data.profile.latitude,
-      longitude: response.data.profile.longitude
-    };
+    const profileData = response.data.profile || {};
+    const userData = response.data;
 
-    console.log('Profile state updated:', profile.value);
-  } catch (error) {
-    console.error('Error loading profile:', error);
-    (window as any).showToast?.('Failed to load profile', 'error');
+    // Update profile with defensive fallbacks
+    profile.value.full_name = profileData.full_name || userData.name || '';
+    profile.value.email = userData.email || '';
+    profile.value.phone = profileData.phone || '';
+    profile.value.address = profileData.address || '';
+    profile.value.street = profileData.street || '';
+    profile.value.barangay = profileData.barangay || '';
+    profile.value.city = profileData.city || '';
+    profile.value.province = profileData.province || '';
+    profile.value.postal_code = profileData.postal_code || '';
+    // Convert lat/lng to numbers (MySQL returns them as strings)
+    profile.value.latitude = profileData.latitude ? Number(profileData.latitude) : null;
+    profile.value.longitude = profileData.longitude ? Number(profileData.longitude) : null;
+
+    console.log('✅ Profile loaded successfully:', {
+      full_name: profile.value.full_name,
+      street: profile.value.street,
+      barangay: profile.value.barangay,
+      city: profile.value.city,
+      province: profile.value.province,
+      phone: profile.value.phone
+    });
+  } catch (error: any) {
+    console.error('❌ Error loading profile:', error);
+    console.error('Error response:', error.response);
+    
+    // Don't redirect on profile load error, just show message
+    const errorMessage = error.response?.data?.error || error.message || 'Unknown error';
+    (window as any).showToast?.('Failed to load profile: ' + errorMessage, 'error');
   }
 }
 
 async function saveProfile() {
   // Validation
-  if (!profile.value.full_name.trim()) {
+  if (!profile.value.full_name || !profile.value.full_name.trim()) {
     (window as any).showToast?.('Please enter your full name', 'error');
     return;
   }
 
-  if (!profile.value.street.trim()) {
+  if (!profile.value.street || !profile.value.street.trim()) {
     (window as any).showToast?.('Please enter your street address', 'error');
     return;
   }
 
-  if (!profile.value.barangay.trim()) {
+  if (!profile.value.barangay || !profile.value.barangay.trim()) {
     (window as any).showToast?.('Please enter your barangay', 'error');
     return;
   }
 
-  if (!profile.value.city.trim()) {
+  if (!profile.value.city || !profile.value.city.trim()) {
     (window as any).showToast?.('Please enter your city', 'error');
     return;
   }
 
-  if (!profile.value.province.trim()) {
+  if (!profile.value.province || !profile.value.province.trim()) {
     (window as any).showToast?.('Please enter your province', 'error');
     return;
   }
@@ -279,34 +312,70 @@ async function saveProfile() {
 
     console.log('=== SAVING PROFILE ===');
     console.log('User ID:', auth.user.id);
-    console.log('Profile data:', JSON.stringify(profile.value, null, 2));
+    console.log('Profile data before save:', JSON.stringify(profile.value, null, 2));
 
-    const response = await apiClient.put(`/api/profile/${auth.user.id}`, {
-      full_name: profile.value.full_name,
-      phone: profile.value.phone,
-      address: profile.value.address,
-      street: profile.value.street,
-      barangay: profile.value.barangay,
-      city: profile.value.city,
-      province: profile.value.province,
-      postal_code: profile.value.postal_code,
+    // Build complete address string
+    const addressParts = [
+      profile.value.street,
+      profile.value.barangay,
+      profile.value.city,
+      profile.value.province,
+      profile.value.postal_code
+    ].filter(part => part && part.trim()).join(', ');
+
+    const payload = {
+      full_name: profile.value.full_name.trim(),
+      phone: profile.value.phone ? profile.value.phone.trim() : '',
+      address: addressParts,
+      street: profile.value.street.trim(),
+      barangay: profile.value.barangay.trim(),
+      city: profile.value.city.trim(),
+      province: profile.value.province.trim(),
+      postal_code: profile.value.postal_code ? profile.value.postal_code.trim() : '',
       latitude: profile.value.latitude,
       longitude: profile.value.longitude
-    });
+    };
 
-    console.log('✅ Save response:', response.data);
+    console.log('📤 Sending payload to server:', JSON.stringify(payload, null, 2));
 
-    (window as any).showToast?.('Profile updated successfully! ✅', 'success');
+    const response = await apiClient.put(`/api/profile/${auth.user.id}`, payload);
+
+    console.log('✅ Save response from server:', response.data);
+
+    (window as any).showToast?.('Profile saved successfully! ✅', 'success');
     
-    // Reload profile to confirm save
-    console.log('Reloading profile to confirm...');
+    // Reload profile to confirm save and update UI with saved data
+    console.log('🔄 Reloading profile from database to verify...');
     await loadProfile();
-    console.log('Profile reloaded successfully');
+    console.log('✅ Profile reloaded and verified from database');
+    
+    // CRITICAL DEBUG: Check database directly after save
+    setTimeout(async () => {
+      try {
+        const debugResponse = await apiClient.get(`/api/profile/${auth.user.id}/debug`);
+        console.log('🔍 DATABASE CHECK:', debugResponse.data);
+        console.log('🔍 FRONTEND STATE:', {
+          full_name: profile.value.full_name,
+          street: profile.value.street,
+          barangay: profile.value.barangay,
+          city: profile.value.city,
+          province: profile.value.province,
+          phone: profile.value.phone
+        });
+      } catch (e) {
+        console.error('Debug check failed:', e);
+      }
+    }, 1000);
   } catch (error: any) {
     console.error('❌ Error saving profile:', error);
+    console.error('Error response:', error.response);
     console.error('Error details:', error.response?.data || error.message);
-    (window as any).showToast?.('Failed to save profile: ' + (error.response?.data?.error || error.message), 'error');
+    
+    const errorMessage = error.response?.data?.error || error.response?.data?.details || error.message || 'Unknown error occurred';
+    (window as any).showToast?.('Failed to save profile: ' + errorMessage, 'error');
   } finally {
+    // Always set saving to false, even if there's an error
+    console.log('✅ Resetting saving state to false');
     saving.value = false;
   }
 }

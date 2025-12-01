@@ -71,6 +71,8 @@ onMounted(() => { fetchCustomers(); });
             <th class="p-4">ID</th>
             <th class="p-4">Customer</th>
             <th class="p-4">Email</th>
+            <th class="p-4">Contact Number</th>
+            <th class="p-4">Address</th>
             <th class="p-4">Total Orders</th>
             <th class="p-4">Total Spent</th>
             <th class="p-4">Actions</th>
@@ -89,6 +91,13 @@ onMounted(() => { fetchCustomers(); });
               </div>
             </td>
             <td class="p-4 text-sm text-gray-600">{{ c.email }}</td>
+            <td class="p-4 text-sm text-gray-600">{{ c.phone || 'N/A' }}</td>
+            <td class="p-4 text-sm text-gray-600">
+              <div v-if="c.street || c.barangay || c.city || c.province">
+                {{ [c.street, c.barangay, c.city, c.province].filter(Boolean).join(', ') }}
+              </div>
+              <div v-else class="text-gray-400 italic">No address</div>
+            </td>
             <td class="p-4 text-sm text-center">{{ c.total_orders ?? 0 }}</td>
             <td class="p-4 text-sm text-center text-green-600">₱{{ Number(c.total_spent ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }}</td>
             <td class="p-4 text-sm">

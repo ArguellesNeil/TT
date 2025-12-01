@@ -14,7 +14,9 @@ router.get('/', async(req, res, next) => {
         for (let order of orders) {
             // Fetch order items
             const [items] = await pool.execute(`
-        SELECT oi.*, p.name, p.brand, p.category,
+        SELECT oi.*, 
+          COALESCE(oi.product_name, p.name) as product_name,
+          p.brand, p.category,
           (SELECT image_url FROM product_images WHERE product_id = p.id AND is_main = 1 LIMIT 1) as image
         FROM order_items oi
         LEFT JOIN products p ON oi.product_id = p.id
@@ -76,7 +78,9 @@ router.get('/:id', async(req, res, next) => {
 
         // Fetch order items
         const [items] = await pool.execute(`
-      SELECT oi.*, p.name, p.brand, p.category,
+      SELECT oi.*, 
+        COALESCE(oi.product_name, p.name) as product_name,
+        p.brand, p.category,
         (SELECT image_url FROM product_images WHERE product_id = p.id AND is_main = 1 LIMIT 1) as image
       FROM order_items oi
       LEFT JOIN products p ON oi.product_id = p.id

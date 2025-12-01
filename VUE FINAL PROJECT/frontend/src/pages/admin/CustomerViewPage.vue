@@ -167,6 +167,10 @@ function formatDate(dateString: string) {
             <div class="font-medium">{{ customer.id }}</div>
           </div>
           <div>
+            <div class="text-sm text-gray-600 mb-1">Contact Number</div>
+            <div class="font-medium">{{ customer.phone || 'N/A' }}</div>
+          </div>
+          <div>
             <div class="text-sm text-gray-600 mb-1">Account Status</div>
             <div class="font-medium">
               <span class="px-2 py-1 rounded text-sm" :class="customer.status === 'active' ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-700'">
@@ -177,6 +181,39 @@ function formatDate(dateString: string) {
           <div>
             <div class="text-sm text-gray-600 mb-1">Role</div>
             <div class="font-medium">{{ customer.role || 'Customer' }}</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Address Information -->
+      <div class="bg-white rounded shadow-sm p-6">
+        <h3 class="text-lg font-semibold mb-4">Address Information</h3>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <div class="text-sm text-gray-600 mb-1">Street</div>
+            <div class="font-medium">{{ customer.street || 'N/A' }}</div>
+          </div>
+          <div>
+            <div class="text-sm text-gray-600 mb-1">Barangay</div>
+            <div class="font-medium">{{ customer.barangay || 'N/A' }}</div>
+          </div>
+          <div>
+            <div class="text-sm text-gray-600 mb-1">City</div>
+            <div class="font-medium">{{ customer.city || 'N/A' }}</div>
+          </div>
+          <div>
+            <div class="text-sm text-gray-600 mb-1">Province</div>
+            <div class="font-medium">{{ customer.province || 'N/A' }}</div>
+          </div>
+          <div>
+            <div class="text-sm text-gray-600 mb-1">Postal Code</div>
+            <div class="font-medium">{{ customer.postal_code || 'N/A' }}</div>
+          </div>
+          <div>
+            <div class="text-sm text-gray-600 mb-1">Full Address</div>
+            <div class="font-medium">
+              {{ [customer.street, customer.barangay, customer.city, customer.province, customer.postal_code].filter(Boolean).join(', ') || 'No address provided' }}
+            </div>
           </div>
         </div>
       </div>

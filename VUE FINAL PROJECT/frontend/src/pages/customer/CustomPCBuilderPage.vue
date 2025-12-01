@@ -39,72 +39,75 @@ onMounted(async () => {
     loading.value = true;
     const allProducts = await productsApi.getAll();
     
-    // Categorize products by type
+    // CRITICAL: Only show products with category "Components"
+    const componentProducts = allProducts.filter((product: any) => {
+      const category = (product.category || '').toLowerCase();
+      return category === 'components';
+    });
+    
+    console.log('🔧 Total component products found:', componentProducts.length);
+    
+    // Categorize component products by type
     buildComponents.value.forEach(component => {
-      component.products = allProducts.filter((product: any) => {
-        const category = (product.category || '').toLowerCase();
+      component.products = componentProducts.filter((product: any) => {
         const name = (product.name || '').toLowerCase();
         const description = (product.description || '').toLowerCase();
         
-        // Match products to component types
+        // Match products to component types based on name/description
         if (component.type === 'cpu') {
-          return category.includes('cpu') || category.includes('processor') || 
-                 name.includes('cpu') || name.includes('processor') ||
+          return name.includes('cpu') || name.includes('processor') ||
                  name.includes('ryzen') || name.includes('intel') || 
                  name.includes('i3') || name.includes('i5') || name.includes('i7') || name.includes('i9') ||
-                 description.includes('processor');
+                 name.includes('core') || description.includes('processor');
         }
         if (component.type === 'motherboard') {
-          return category.includes('motherboard') || 
-                 name.includes('motherboard') || name.includes('mobo') || 
+          return name.includes('motherboard') || name.includes('mobo') || 
                  name.includes('b550') || name.includes('z590') || name.includes('a320') ||
-                 name.includes('x870') || name.includes('am5') || name.includes('lga') ||
+                 name.includes('x870') || name.includes('x670') || name.includes('b650') ||
+                 name.includes('am5') || name.includes('am4') || name.includes('lga') ||
+                 name.includes('asrock') && name.includes('am5') ||
                  description.includes('motherboard');
         }
         if (component.type === 'gpu') {
-          return category.includes('gpu') || category.includes('graphics') || 
-                 name.includes('gpu') || name.includes('graphics') ||
+          return name.includes('gpu') || name.includes('graphics') ||
                  name.includes('rtx') || name.includes('gtx') || name.includes('rx') ||
                  name.includes('radeon') || name.includes('geforce') ||
-                 description.includes('graphics');
+                 description.includes('graphics card') || description.includes('graphics');
         }
         if (component.type === 'ram') {
-          return category.includes('ram') || category.includes('memory') || 
-                 name.includes('ram') || name.includes('memory') ||
+          return name.includes('ram') || name.includes('memory') ||
                  name.includes('ddr4') || name.includes('ddr5') || name.includes('ddr3') ||
-                 description.includes('memory');
+                 name.includes('oloy') || description.includes('memory');
         }
         if (component.type === 'storage') {
-          return category.includes('storage') || category.includes('ssd') || 
-                 category.includes('hdd') || category.includes('hard drive') ||
-                 name.includes('storage') || name.includes('ssd') || name.includes('hdd') ||
+          return name.includes('storage') || name.includes('ssd') || name.includes('hdd') ||
                  name.includes('nvme') || name.includes('m.2') || 
                  name.includes('seagate') || name.includes('western digital') || name.includes('wd') ||
                  name.includes('samsung') || name.includes('kingston') ||
-                 name.includes('tb') || name.includes('gb') ||
+                 name.includes('hard drive') || name.includes('skyhawk') ||
                  description.includes('storage') || description.includes('hard drive');
         }
         if (component.type === 'psu') {
-          return category.includes('psu') || category.includes('power supply') || category.includes('power') ||
-                 name.includes('psu') || name.includes('power supply') || name.includes('power') ||
+          return name.includes('psu') || name.includes('power supply') || name.includes('power') ||
                  name.includes('watt') || name.includes('w ') || name.includes('evga') ||
                  name.includes('corsair') || name.includes('seasonic') || name.includes('supernova') ||
+                 name.includes('fsp') || name.includes('silverstone') ||
                  description.includes('power supply');
         }
         if (component.type === 'cooling') {
-          return category.includes('cooling') || category.includes('cooler') || 
-                 category.includes('fan') || 
-                 name.includes('cooling') || name.includes('cooler') || name.includes('fan') ||
+          return name.includes('cooling') || name.includes('cooler') || name.includes('fan') ||
                  name.includes('aio') || name.includes('liquid') ||
-                 description.includes('cooling');
+                 name.includes('vetroo') || name.includes('syncair') ||
+                 description.includes('cooling') || description.includes('cooler');
         }
         if (component.type === 'case') {
-          return category.includes('case') || category.includes('chassis') ||
-                 name.includes('case') || name.includes('chassis') ||
-                 description.includes('case');
+          return name.includes('case') || name.includes('chassis') ||
+                 description.includes('case') || description.includes('chassis');
         }
         return false;
       });
+      
+      console.log(`📦 ${component.label}: ${component.products.length} products found`);
     });
     
   } catch (e: any) {

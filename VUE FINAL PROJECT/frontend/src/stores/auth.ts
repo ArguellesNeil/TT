@@ -15,12 +15,12 @@ export const useAuthStore = defineStore('auth', {
     role: (state) => state.user?.role || 'guest',
   },
   actions: {
-    async fetchMe() {
-      // If we already have a user, don't refetch
-      if (this.user) return;
-      
+    async fetchMe(force = false) {
       // If we're currently loading, don't start another request
       if (this.loading) return;
+      
+      // If we already have a user and not forcing refresh, don't refetch
+      if (this.user && !force) return;
       
       this.loading = true;
       this.error = null;

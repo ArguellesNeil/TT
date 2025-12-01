@@ -406,15 +406,29 @@ function printReceipt(transaction: any) {
   
   if (!transaction.order_code) {
     console.error('ERROR: Transaction missing order_code');
-    (window as any).showToast?.('Cannot generate receipt: Invalid order data', 'error');
+    console.log('Attempting to use ID as fallback...');
+    // Try to use ID as fallback
+    if (!transaction.id) {
+      (window as any).showToast?.('Cannot generate receipt: Invalid order data', 'error');
+      return;
+    }
+  }
+  
+  // More lenient item validation - allow empty items for testing
+  if (!transaction.items) {
+    console.warn('WARNING: Transaction has no items property, initializing empty array');
+    transaction.items = [];
+  }
+  
+  if (!Array.isArray(transaction.items)) {
+    console.error('ERROR: Transaction items is not an array:', typeof transaction.items);
+    (window as any).showToast?.('Cannot generate receipt: Invalid items data', 'error');
     return;
   }
   
-  if (!transaction.items || !Array.isArray(transaction.items) || transaction.items.length === 0) {
-    console.error('ERROR: Transaction items invalid or empty');
-    console.error('Items value:', transaction.items);
-    (window as any).showToast?.('Cannot generate receipt: No items in order', 'error');
-    return;
+  if (transaction.items.length === 0) {
+    console.warn('WARNING: Transaction has zero items');
+    // Don't block receipt generation, just warn
   }
   
   console.log('6. Validation passed, attempting to open window...');
@@ -430,25 +444,34 @@ function printReceipt(transaction: any) {
   
   console.log('7. Print window opened successfully:', printWindow);
   
-  // Generate items HTML
-  const itemsRows = transaction.items.map((item: any, index: number) => {
+  // Generate items HTML - handle case where items might be empty
+  const itemsRows = (transaction.items || []).map((item: any, index: number) => {
     console.log(`8.${index} Processing item:`, item);
+    const productName = item.product_name || item.name || 'Unknown Product';
+    const quantity = Number(item.quantity || 0);
+    const price = Number(item.price || 0);
+    const subtotal = Number(item.subtotal || (price * quantity) || 0);
+    
     return `<tr>
-      <td>${item.product_name || 'Unknown Product'}</td>
-      <td style="text-align:center">${item.quantity || 0}</td>
-      <td style="text-align:right">₱${Number(item.price || 0).toFixed(2)}</td>
-      <td style="text-align:right">₱${Number(item.subtotal || 0).toFixed(2)}</td>
+      <td>${productName}</td>
+      <td style="text-align:center">${quantity}</td>
+      <td style="text-align:right">₱${price.toFixed(2)}</td>
+      <td style="text-align:right">₱${subtotal.toFixed(2)}</td>
     </tr>`;
   }).join('');
   
   console.log('9. Items HTML generated, length:', itemsRows.length);
+  
+  // Safe order code with fallback
+  const orderCode = transaction.order_code || `ORD-${transaction.id || Date.now()}`;
+  const paymentMethodDisplay = (transaction.payment_method || 'cash').toUpperCase();
   
   const html = `
     <!DOCTYPE html>
     <html>
     <head>
       <meta charset="utf-8">
-      <title>Receipt - ${transaction.order_code}</title>
+      <title>Receipt - ${orderCode}</title>
       <style>
         @media print {
           body { margin: 0; padding: 20px; }
@@ -594,8 +617,8 @@ function printReceipt(transaction: any) {
         <div class="header">
           <h1>🛒 TechTrack</h1>
           <p class="subtitle">Official Sales Receipt</p>
-          <p style="margin: 10px 0; color: #6b7280;">${new Date(transaction.created_at).toLocaleString('en-PH', { dateStyle: 'full', timeStyle: 'short' })}</p>
-          <div class="order-code"><strong>Order Code:</strong> ${transaction.order_code}</div>
+          <p style="margin: 10px 0; color: #6b7280;">${new Date(transaction.created_at || Date.now()).toLocaleString('en-PH', { dateStyle: 'full', timeStyle: 'short' })}</p>
+          <div class="order-code"><strong>Order Code:</strong> ${orderCode}</div>
         </div>
         
         <div class="info-section">
@@ -606,7 +629,7 @@ function printReceipt(transaction: any) {
           </div>
           <div>
             <div class="info-label">Payment Details</div>
-            <div><strong>Method:</strong> ${transaction.payment_method.toUpperCase()}</div>
+            <div><strong>Method:</strong> ${paymentMethodDisplay}</div>
             <div><strong>Status:</strong> <span style="color: #16a34a;">PAID</span></div>
           </div>
         </div>
@@ -627,12 +650,12 @@ function printReceipt(transaction: any) {
         
         <div class="total-section">
           <table>
-            <tr><td style="width: 70%;">Subtotal:</td><td style="text-align:right; font-weight: 600;">₱${transaction.subtotal.toFixed(2)}</td></tr>
-            ${transaction.discount > 0 ? `<tr><td>Discount Applied:</td><td style="text-align:right; color: #16a34a; font-weight: 600;">-₱${transaction.discount.toFixed(2)}</td></tr>` : ''}
-            <tr><td>Tax (12% VAT):</td><td style="text-align:right; font-weight: 600;">₱${transaction.tax.toFixed(2)}</td></tr>
+            <tr><td style="width: 70%;">Subtotal:</td><td style="text-align:right; font-weight: 600;">₱${Number(transaction.subtotal || 0).toFixed(2)}</td></tr>
+            ${(transaction.discount || 0) > 0 ? `<tr><td>Discount Applied:</td><td style="text-align:right; color: #16a34a; font-weight: 600;">-₱${Number(transaction.discount).toFixed(2)}</td></tr>` : ''}
+            <tr><td>Tax (12% VAT):</td><td style="text-align:right; font-weight: 600;">₱${Number(transaction.tax || 0).toFixed(2)}</td></tr>
             <tr class="total-row">
               <td style="padding-left: 8px;"><strong>TOTAL AMOUNT:</strong></td>
-              <td style="text-align:right; padding-right: 8px;"><strong>₱${transaction.total.toFixed(2)}</strong></td>
+              <td style="text-align:right; padding-right: 8px;"><strong>₱${Number(transaction.total || 0).toFixed(2)}</strong></td>
             </tr>
           </table>
         </div>
@@ -640,8 +663,8 @@ function printReceipt(transaction: any) {
         ${transaction.amount_received ? `
         <div class="payment-info">
           <table style="width: 100%;">
-            <tr><td style="width: 70%; padding: 4px 0;"><strong>Amount Received:</strong></td><td style="text-align:right; padding: 4px 0;"><strong>₱${transaction.amount_received.toFixed(2)}</strong></td></tr>
-            <tr><td style="padding: 4px 0;"><strong>Change:</strong></td><td style="text-align:right; padding: 4px 0;"><strong>₱${transaction.change.toFixed(2)}</strong></td></tr>
+            <tr><td style="width: 70%; padding: 4px 0;"><strong>Amount Received:</strong></td><td style="text-align:right; padding: 4px 0;"><strong>₱${Number(transaction.amount_received).toFixed(2)}</strong></td></tr>
+            <tr><td style="padding: 4px 0;"><strong>Change:</strong></td><td style="text-align:right; padding: 4px 0;"><strong>₱${Number(transaction.change || 0).toFixed(2)}</strong></td></tr>
           </table>
         </div>
         ` : ''}
@@ -660,7 +683,7 @@ function printReceipt(transaction: any) {
         <p style="font-size: 18px; font-weight: bold; color: #1e40af; margin: 0 0 10px 0;">📄 Save as PDF Instructions</p>
         <p style="color: #1e3a8a; margin: 5px 0;">1. In the print dialog, select <strong>"Save as PDF"</strong> or <strong>"Microsoft Print to PDF"</strong></p>
         <p style="color: #1e3a8a; margin: 5px 0;">2. Click <strong>"Save"</strong> or <strong>"Print"</strong></p>
-        <p style="color: #1e3a8a; margin: 5px 0;">3. Choose location and filename (e.g., Receipt_${transaction.order_code}.pdf)</p>
+        <p style="color: #1e3a8a; margin: 5px 0;">3. Choose location and filename (e.g., Receipt_${orderCode}.pdf)</p>
       </div>
       
       <button class="print-button no-print" onclick="window.print()" style="margin: 10px auto; display: block;">🖨️ Open Print Dialog</button>
@@ -784,16 +807,26 @@ async function handleOnlinePaymentSuccess() {
       const orderResponse = await apiClient.get(`/api/orders/${orderId}`);
       console.log('Order details:', orderResponse.data);
 
+      // Ensure items have the correct field names for receipt printing
+      const items = (orderResponse.data.items || orderData.items || []).map((item: any) => ({
+        ...item,
+        product_name: item.product_name || item.name || 'Unknown Product',
+        quantity: item.quantity || 0,
+        price: item.price || 0,
+        subtotal: item.subtotal || 0
+      }));
+
       // Prepare receipt data
       currentReceipt.value = {
         ...orderResponse.data,
-        items: orderResponse.data.items || orderData.items,
+        items: items,
         amount_received: orderResponse.data.total,
         change: 0,
         payment_method: paymentMethod
       };
 
       console.log('Receipt data prepared:', currentReceipt.value);
+      console.log('Receipt items:', currentReceipt.value.items);
 
       (window as any).showToast?.(`${paymentTypeLabel} payment successful! Order completed.`, 'success');
       
